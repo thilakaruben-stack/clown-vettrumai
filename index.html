@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>வேற்றுமை விளையாட்டு - Tamil Escape Room</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f3f0ff; min-height: 100vh; padding: 1rem; }
+  #app { max-width: 540px; margin: 0 auto; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .stage-bg {
+    background: linear-gradient(180deg, #1a0a2e 0%, #2d1b4e 60%, #3d2060 100%);
+    border-radius: 16px;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .curtain-left, .curtain-right {
+    position: absolute; top: 0; width: 60px; height: 100%;
+  }
+  .curtain-left { left: 0; background: linear-gradient(90deg, #8B0000, #c0392b88); border-radius: 0 0 40px 0; }
+  .curtain-right { right: 0; background: linear-gradient(270deg, #8B0000, #c0392b88); border-radius: 0 0 0 40px; }
+
+  .clown-svg { width: 120px; height: 140px; margin: 0 auto 1rem; display: block; }
+
+  .balls-row { display: flex; justify-content: center; gap: 10px; margin: 1rem 0; flex-wrap: wrap; }
+  .ball {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 500; color: #fff;
+    transition: transform 0.3s;
+  }
+  .ball.caught { transform: scale(1.2); box-shadow: 0 0 12px rgba(255,255,255,0.6); }
+  .ball.locked { opacity: 0.4; }
+
+  .round-title { font-size: 20px; font-weight: 500; color: #ffd700; margin-bottom: 0.3rem; }
+  .round-sub { font-size: 14px; color: #e0d0ff; margin-bottom: 1.5rem; }
+
+  .question-card {
+    background: #fff;
+    border-radius: 16px;
+    border: 0.5px solid #ddd;
+    padding: 1.25rem;
+    margin: 1rem 0;
+    color: #111;
+  }
+
+  .q-text { font-size: 17px; margin-bottom: 1rem; line-height: 1.6; }
+  .q-fill { color: #7c3aed; font-weight: 500; }
+
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opt-btn {
+    background: #f5f3ff;
+    border: 0.5px solid #c4b5fd;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 15px;
+    font-family: system-ui, sans-serif;
+    color: #111;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s;
+  }
+  .opt-btn:hover { background: #ede9fe; }
+  .opt-btn.correct { background: #eaf3de; border-color: #639922; color: #3B6D11; }
+  .opt-btn.wrong { background: #fcebeb; border-color: #E24B4A; color: #A32D2D; }
+  .opt-btn:disabled { cursor: default; }
+
+  .feedback-msg {
+    margin-top: 12px; padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px; font-weight: 500;
+  }
+  .feedback-msg.success { background: #eaf3de; color: #3B6D11; }
+  .feedback-msg.error { background: #fcebeb; color: #A32D2D; }
+  .feedback-msg.reveal { background: #FAEEDA; color: #633806; }
+
+  .progress-bar-wrap { height: 6px; background: #ede9fe; border-radius: 3px; margin: 0.75rem 0; }
+  .progress-bar-fill { height: 100%; background: #7c3aed; border-radius: 3px; transition: width 0.4s; }
+
+  .next-btn {
+    margin-top: 1rem; padding: 10px 28px;
+    background: #7c3aed; color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 15px; font-family: system-ui, sans-serif;
+    cursor: pointer; display: none; font-weight: 500;
+  }
+  .next-btn:hover { background: #6d28d9; }
+
+  .start-btn, .r2-btn, .restart-btn {
+    padding: 12px 32px;
+    background: #7c3aed; color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 16px; font-family: system-ui, sans-serif;
+    cursor: pointer; font-weight: 500; margin-top: 1.5rem;
+  }
+  .start-btn:hover, .r2-btn:hover, .restart-btn:hover { background: #6d28d9; }
+
+  .score-big { font-size: 48px; font-weight: 500; color: #ffd700; margin: 0.5rem 0; }
+  .score-sub { font-size: 15px; color: #e0d0ff; }
+  .trophy { font-size: 56px; margin: 0.5rem 0; }
+
+  .q-counter { font-size: 13px; color: #666; margin-bottom: 8px; }
+  .attempt-dots { display: flex; gap: 6px; margin-bottom: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5e7eb; border: 1.5px solid #d1d5db; }
+  .dot.used { background: #E24B4A; border-color: #A32D2D; }
+</style>
+</head>
+<body>
+<div id="app">
+
+<div id="intro-screen" class="screen active">
+  <div class="stage-bg">
+    <div class="curtain-left"></div>
+    <div class="curtain-right"></div>
+    <svg class="clown-svg" viewBox="0 0 120 140" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="60" cy="42" r="30" fill="#FAEEDA"/>
+      <circle cx="47" cy="37" r="5" fill="#fff"/>
+      <circle cx="73" cy="37" r="5" fill="#fff"/>
+      <circle cx="48" cy="37" r="2.5" fill="#333"/>
+      <circle cx="74" cy="37" r="2.5" fill="#333"/>
+      <circle cx="60" cy="48" r="7" fill="#E24B4A"/>
+      <path d="M49 56 Q60 66 71 56" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="44" cy="42" rx="5" ry="3" fill="#E24B4A" opacity="0.6"/>
+      <ellipse cx="76" cy="42" rx="5" ry="3" fill="#E24B4A" opacity="0.6"/>
+      <ellipse cx="60" cy="12" rx="22" ry="14" fill="#E24B4A"/>
+      <circle cx="42" cy="8" r="5" fill="#ffd700"/>
+      <circle cx="60" cy="4" r="5" fill="#4ade80"/>
+      <circle cx="78" cy="8" r="5" fill="#60a5fa"/>
+      <rect x="35" y="72" width="50" height="45" rx="8" fill="#7c3aed"/>
+      <circle cx="60" cy="85" r="6" fill="#ffd700"/>
+      <circle cx="60" cy="97" r="6" fill="#ffd700"/>
+      <rect x="25" y="75" width="12" height="35" rx="6" fill="#7c3aed"/>
+      <rect x="83" y="75" width="12" height="35" rx="6" fill="#7c3aed"/>
+      <rect x="25" y="117" width="20" height="18" rx="6" fill="#E24B4A"/>
+      <rect x="75" y="117" width="20" height="18" rx="6" fill="#E24B4A"/>
+    </svg>
+    <div style="font-size:22px;font-weight:500;color:#ffd700;margin-bottom:0.5rem;">வேற்றுமை விளையாட்டு!</div>
+    <div style="font-size:14px;color:#e0d0ff;line-height:1.7;max-width:340px;margin:0 auto 0.5rem;">
+      கோமாளி மந்திர நிகழ்ச்சியில் வண்ண பந்துகளை பிடிக்க உதவுங்கள்!<br>
+      சரியான வேற்றுமை உருபை தேர்வு செய்தால் பந்து கிடைக்கும்.
+    </div>
+    <div class="balls-row" style="margin:1rem 0;">
+      <div class="ball caught" style="background:#E24B4A;">1</div>
+      <div class="ball caught" style="background:#639922;">2</div>
+      <div class="ball caught" style="background:#185FA5;">3</div>
+      <div class="ball caught" style="background:#BA7517;">4</div>
+      <div class="ball caught" style="background:#993556;">5</div>
+    </div>
+    <div style="font-size:13px;color:#c4b5fd;margin-bottom:0.5rem;">2 சுற்றுகள் • தலா 5 வினாக்கள்</div>
+    <button class="start-btn" onclick="startGame()">விளையாட்டை தொடங்கு!</button>
+  </div>
+</div>
+
+<div id="game-screen" class="screen">
+  <div class="stage-bg" style="padding:1rem 1.5rem 1.5rem;">
+    <div class="curtain-left"></div>
+    <div class="curtain-right"></div>
+    <div class="round-title" id="round-title"></div>
+    <div class="round-sub" id="round-sub"></div>
+    <div class="balls-row" id="balls-display"></div>
+  </div>
+  <div class="question-card">
+    <div class="q-counter" id="q-counter"></div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-bar"></div></div>
+    <div class="attempt-dots" id="attempt-dots">
+      <div class="dot" id="dot1"></div>
+      <div class="dot" id="dot2"></div>
+    </div>
+    <div class="q-text" id="q-text"></div>
+    <div class="options-grid" id="options-grid"></div>
+    <div id="feedback" class="feedback-msg" style="display:none;"></div>
+    <button class="next-btn" id="next-btn" onclick="nextQuestion()">அடுத்த வினா →</button>
+  </div>
+</div>
+
+<div id="round-end-screen" class="screen">
+  <div class="stage-bg" style="padding:2rem 1.5rem;">
+    <div class="curtain-left"></div>
+    <div class="curtain-right"></div>
+    <div class="trophy" id="round-trophy"></div>
+    <div class="round-title" id="re-title"></div>
+    <div class="score-big" id="re-score"></div>
+    <div class="score-sub" id="re-sub"></div>
+    <div class="balls-row" id="re-balls" style="margin:1rem auto;justify-content:center;"></div>
+    <button class="r2-btn" id="re-btn" onclick="continueGame()"></button>
+  </div>
+</div>
+
+<div id="final-screen" class="screen">
+  <div class="stage-bg" style="padding:2rem 1.5rem;">
+    <div class="curtain-left"></div>
+    <div class="curtain-right"></div>
+    <div class="trophy">🎪</div>
+    <div class="round-title">மிகவும் சிறப்பு!</div>
+    <div style="font-size:14px;color:#c4b5fd;margin:0.5rem 0 1rem;">இரு சுற்றுகளும் முடிந்தன!</div>
+    <div class="score-big" id="final-score"></div>
+    <div class="score-sub" id="final-sub"></div>
+    <div class="balls-row" id="final-balls" style="margin:1rem auto;justify-content:center;"></div>
+    <div id="final-msg" style="font-size:15px;color:#e0d0ff;margin:1rem 0;"></div>
+    <button class="restart-btn" onclick="restartGame()">மீண்டும் விளையாடு!</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+const BALL_COLORS = ['#E24B4A','#639922','#185FA5','#BA7517','#993556'];
+
+const rounds = [
+  {
+    title: 'சுற்று 1',
+    sub: 'பயிற்சி 1 — சரியான வேற்றுமை உருபை தேர்வு செய்யுங்கள்!',
+    questions: [
+      { before:'ராமு', after:'பூப்பந்து விளையாடினான்.', options:['அப்பாவை','அப்பாவுடன்','அப்பாவிடம்','அப்பாவின்'], answer:1 },
+      { before:'சிவா', after:'வீடு திரும்பினான்.', options:['பள்ளியிலிருந்து','பள்ளிக்கு','பள்ளியை','பள்ளியோடு'], answer:0 },
+      { before:'அந்த நடிகை', after:'நடிக்கிறாள்.', options:['நாடகத்தின்','நாடகத்துக்கு','நாடகத்தால்','நாடகத்தில்'], answer:3 },
+      { before:'சிங்கம்', after:'துரத்தியது.', options:['மானின்','மானுடன்','மானை','மானோடு'], answer:2 },
+      { before:'புனிதா', after:'உதவி செய்கிறாள்.', options:['அக்காவுக்கு','அக்காவின்','அக்காவை','அக்காவுடன்'], answer:0 }
+    ]
+  },
+  {
+    title: 'சுற்று 2',
+    sub: 'பயிற்சி 2 — கோமாளிக்கு மீண்டும் உதவுங்கள்!',
+    questions: [
+      { before:'அப்பா', after:'புகழ்ந்தார்.', options:['என்னை','என்னால்','எனக்கு','என்னுடைய'], answer:0 },
+      { before:'முதியவர்', after:'தண்ணீர் ஊற்றினார்.', options:['செடியை','செடியின்','செடிக்கு','செடியுடன்'], answer:2 },
+      { before:'சிறுவன்', after:'நடந்ததைக் கூறினான்.', options:['ஆசிரியரை','ஆசிரியரிடம்','ஆசிரியருக்கு','ஆசிரியருடன்'], answer:1 },
+      { before:'பாட்டி', after:'மெதுவாக இறங்கினார்.', options:['பேருந்தில்','பேருந்தை','பேருந்துக்கு','பேருந்திலிருந்து'], answer:3 },
+      { before:'சிறுவர்கள்', after:'உடற்பயிற்சி செய்கிறார்கள்.', options:['பூங்காவை','பூங்காவில்','பூங்காவுக்கு','பூங்காவின்'], answer:1 }
+    ]
+  }
+];
+
+let currentRound=0, currentQ=0, attempts=0;
+let roundScore=[0,0], caughtBalls=[[],[]], questionDone=false;
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame(){
+  currentRound=0; currentQ=0; roundScore=[0,0]; caughtBalls=[[],[]];
+  showScreen('game-screen'); loadQuestion();
+}
+
+function restartGame(){ showScreen('intro-screen'); }
+
+function loadQuestion(){
+  const rd=rounds[currentRound], q=rd.questions[currentQ];
+  attempts=0; questionDone=false;
+  document.getElementById('round-title').textContent=rd.title;
+  document.getElementById('round-sub').textContent=rd.sub;
+  document.getElementById('q-counter').textContent=`வினா ${currentQ+1} / 5`;
+  document.getElementById('progress-bar').style.width=((currentQ)/5*100)+'%';
+  document.getElementById('dot1').className='dot';
+  document.getElementById('dot2').className='dot';
+  document.getElementById('q-text').innerHTML=`${q.before} <span class="q-fill">__________</span> ${q.after}`;
+  const grid=document.getElementById('options-grid');
+  grid.innerHTML='';
+  q.options.forEach((opt,i)=>{
+    const btn=document.createElement('button');
+    btn.className='opt-btn';
+    btn.textContent=`(${i+1}) ${opt}`;
+    btn.onclick=()=>handleAnswer(i,btn);
+    grid.appendChild(btn);
+  });
+  document.getElementById('feedback').style.display='none';
+  document.getElementById('next-btn').style.display='none';
+  renderBalls();
+}
+
+function renderBalls(){
+  const container=document.getElementById('balls-display');
+  container.innerHTML='';
+  const caught=caughtBalls[currentRound];
+  for(let i=0;i<5;i++){
+    const b=document.createElement('div');
+    b.className='ball'+(caught.includes(i)?' caught':' locked');
+    b.style.background=BALL_COLORS[i];
+    b.textContent=i+1;
+    container.appendChild(b);
+  }
+}
+
+function handleAnswer(idx,btn){
+  if(questionDone) return;
+  const q=rounds[currentRound].questions[currentQ];
+  const allBtns=document.querySelectorAll('.opt-btn');
+  const feedback=document.getElementById('feedback');
+  if(idx===q.answer){
+    questionDone=true;
+    btn.classList.add('correct');
+    allBtns.forEach(b=>b.disabled=true);
+    if(!caughtBalls[currentRound].includes(currentQ)){
+      roundScore[currentRound]++;
+      caughtBalls[currentRound].push(currentQ);
+    }
+    feedback.className='feedback-msg success';
+    feedback.textContent='🎉 சரியான விடை! கோமாளி பந்தை பிடித்தான்!';
+    feedback.style.display='block';
+    document.getElementById('progress-bar').style.width=((currentQ+1)/5*100)+'%';
+    document.getElementById('next-btn').style.display='inline-block';
+    renderBalls();
+  } else {
+    attempts++;
+    if(attempts===1){
+      document.getElementById('dot1').className='dot used';
+      btn.classList.add('wrong'); btn.disabled=true;
+      feedback.className='feedback-msg error';
+      feedback.textContent='❌ தவறான விடை! மீண்டும் முயற்சி செய்!';
+      feedback.style.display='block';
+    } else {
+      document.getElementById('dot2').className='dot used';
+      btn.classList.add('wrong');
+      allBtns.forEach(b=>b.disabled=true);
+      allBtns[q.answer].classList.add('correct');
+      questionDone=true;
+      feedback.className='feedback-msg reveal';
+      feedback.textContent=`💡 சரியான விடை: (${q.answer+1}) ${q.options[q.answer]}`;
+      feedback.style.display='block';
+      document.getElementById('progress-bar').style.width=((currentQ+1)/5*100)+'%';
+      document.getElementById('next-btn').style.display='inline-block';
+    }
+  }
+}
+
+function nextQuestion(){
+  currentQ++;
+  if(currentQ>=5) showRoundEnd();
+  else loadQuestion();
+}
+
+function showRoundEnd(){
+  const score=roundScore[currentRound];
+  document.getElementById('re-title').textContent=`${rounds[currentRound].title} முடிந்தது!`;
+  document.getElementById('re-score').textContent=`${score} / 5 பந்துகள்!`;
+  document.getElementById('round-trophy').textContent=score===5?'🎪':score>=3?'🎭':'🎈';
+  document.getElementById('re-sub').textContent=score===5?'அனைத்து பந்துகளும் பிடிக்கப்பட்டன!':score>=3?'நல்ல முயற்சி!':'தொடர்ந்து முயற்சி செய்!';
+  const reBalls=document.getElementById('re-balls');
+  reBalls.innerHTML='';
+  for(let i=0;i<5;i++){
+    const b=document.createElement('div');
+    b.className='ball'+(caughtBalls[currentRound].includes(i)?' caught':' locked');
+    b.style.background=BALL_COLORS[i]; b.textContent=i+1;
+    reBalls.appendChild(b);
+  }
+  document.getElementById('re-btn').textContent=currentRound===0?'சுற்று 2க்கு செல்!':'இறுதி மதிப்பெண் பார்க்க';
+  showScreen('round-end-screen');
+}
+
+function continueGame(){
+  if(currentRound===0){ currentRound=1; currentQ=0; showScreen('game-screen'); loadQuestion(); }
+  else showFinal();
+}
+
+function showFinal(){
+  const total=roundScore[0]+roundScore[1];
+  document.getElementById('final-score').textContent=`${total} / 10 பந்துகள்!`;
+  let msg='';
+  if(total===10) msg='🏆 அனைத்தும் சரி! நீங்கள் வேற்றுமை நிபுணர்!';
+  else if(total>=7) msg='🌟 மிகவும் சிறப்பாக செய்தீர்கள்!';
+  else if(total>=5) msg='👍 நல்ல முயற்சி! இன்னும் தொடரவும்.';
+  else msg='💪 பயிற்சி செய்யுங்கள்! மீண்டும் முயற்சி செய்யலாம்.';
+  document.getElementById('final-msg').textContent=msg;
+  document.getElementById('final-sub').textContent=`சுற்று 1: ${roundScore[0]}/5 • சுற்று 2: ${roundScore[1]}/5`;
+  const fb=document.getElementById('final-balls');
+  fb.innerHTML='';
+  for(let r=0;r<2;r++) for(let i=0;i<5;i++){
+    const b=document.createElement('div');
+    b.className='ball'+(caughtBalls[r].includes(i)?' caught':' locked');
+    b.style.background=BALL_COLORS[i]; b.textContent=(r*5)+(i+1);
+    fb.appendChild(b);
+  }
+  showScreen('final-screen');
+}
+</script>
+</body>
+</html>
